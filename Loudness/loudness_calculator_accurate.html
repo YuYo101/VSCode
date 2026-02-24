@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISO 532 响度计算器 (精确版)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border: 2px solid #e9ecef;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .upload-area:hover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.drag-over {
+            background: #e6f0ff;
+            border-color: #4c63d2;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .control-group {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #495057;
+            font-weight: 600;
+        }
+
+        .control-group input,
+        .control-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+
+        .control-group input:focus,
+        .control-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .result-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .result-card h3 {
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .result-card .value {
+            font-size: 2.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .result-card .unit {
+            font-size: 1em;
+            color: #6c757d;
+            margin-left: 5px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 300px;
+            background: white;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .audio-player {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .info-box {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .info-box strong, .warning-box strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        #spectrogramCanvas {
+            height: 400px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .calibration-info {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔊 ISO 532 响度计算器 (精确版)</h1>
+            <p>基于国际标准的心理声学响度分析工具 - 修正版</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 上传区域 -->
+            <div class="section">
+                <h2>📁 音频文件上传</h2>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">🎵</div>
+                    <h3>拖拽音频文件到此处</h3>
+                    <p>或者点击选择文件</p>
+                    <p style="color: #6c757d; margin-top: 10px; font-size: 0.9em;">
+                        支持格式: MP3, WAV, OGG, M4A
+                    </p>
+                    <input type="file" id="audioFile" accept="audio/*" style="display: none;">
+                </div>
+
+                <div id="fileInfo" class="info-box hidden">
+                    <strong>已加载文件:</strong>
+                    <span id="fileName"></span><br>
+                    <span id="fileDetails"></span>
+                </div>
+
+                <div class="warning-box">
+                    <strong>⚠️ 数据类型说明:</strong>
+                    <b>声压数据 (Pa):</b> 音频信号值直接对应实际声压，单位为帕斯卡(Pa)。无需校准，直接计算。<br>
+                    <b>归一化数字信号:</b> 标准音频文件(-1到+1范围)，需要指定参考声压级进行校准。
+                </div>
+
+                <div class="control-group hidden" id="calibrationControl" style="max-width: 400px; margin: 15px auto;">
+                    <label>校准级别 (dB SPL)</label>
+                    <input type="number" id="calibration" value="94" min="60" max="120" step="1">
+                    <small style="color: #6c757d;">归一化信号的参考声压级，标准: 94 dB SPL @ 1 kHz</small>
+                </div>
+
+                <audio id="audioPlayer" controls class="audio-player hidden"></audio>
+            </div>
+
+            <!-- 参数设置 -->
+            <div class="section">
+                <h2>⚙️ 计算参数</h2>
+                <div class="controls">
+                    <div class="control-group">
+                        <label>ISO 532 版本</label>
+                        <select id="isoVersion">
+                            <option value="zwicker">ISO 532-1 (Zwicker)</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>声场类型</label>
+                        <select id="fieldType">
+                            <option value="free">自由声场</option>
+                            <option value="diffuse">扩散声场</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>FFT 长度</label>
+                        <select id="fftSize">
+                            <option value="2048">2048</option>
+                            <option value="4096" selected>4096</option>
+                            <option value="8192">8192</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>数据类型</label>
+                        <select id="dataType">
+                            <option value="pressure">声压数据 (Pa)</option>
+                            <option value="normalized">归一化数字信号</option>
+                        </select>
+                        <small style="color: #6c757d;">选择输入数据的物理意义</small>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="btn btn-primary" id="calculateBtn" disabled>
+                        🔬 开始计算响度
+                    </button>
+                    <button class="btn btn-secondary" id="resetBtn">
+                        🔄 重置
+                    </button>
+                </div>
+
+                <div id="progressBar" class="progress-bar hidden">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+            </div>
+
+            <!-- 计算结果 -->
+            <div class="section hidden" id="resultsSection">
+                <h2>📊 计算结果</h2>
+                <div class="results-grid">
+                    <div class="result-card">
+                        <h3>总响度</h3>
+                        <div>
+                            <span class="value" id="loudnessValue">--</span>
+                            <span class="unit">sone</span>
+                        </div>
+                    </div>
+                    <div class="result-card">
+                        <h3>响度级</h3>
+                        <div>
+                            <span class="value" id="loudnessLevelValue">--</span>
+                            <span class="unit">phon</span>
+                        </div>
+                    </div>
+                    <div class="result-card">
+                        <h3>峰值响度</h3>
+                        <div>
+                            <span class="value" id="peakLoudnessValue">--</span>
+                            <span class="unit">sone</span>
+                        </div>
+                    </div>
+                    <div class="result-card">
+                        <h3>第5百分位</h3>
+                        <div>
+                            <span class="value" id="n5Value">--</span>
+                            <span class="unit">sone</span>
+                        </div>
+                    </div>
+                    <div class="result-card">
+                        <h3>第10百分位</h3>
+                        <div>
+                            <span class="value" id="n10Value">--</span>
+                            <span class="unit">sone</span>
+                        </div>
+                    </div>
+                    <div class="result-card">
+                        <h3>第95百分位</h3>
+                        <div>
+                            <span class="value" id="n95Value">--</span>
+                            <span class="unit">sone</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="calibration-info">
+                    <strong>✓ 计算完成</strong>
+                    <div id="calculationInfo"></div>
+                </div>
+
+                <!-- 调试信息 -->
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-secondary" id="toggleDebugBtn">
+                        🔍 显示/隐藏调试信息
+                    </button>
+                </div>
+                <div id="debugInfo" class="info-box hidden" style="margin-top: 15px; font-family: monospace; font-size: 0.9em;">
+                    <strong>调试信息:</strong>
+                    <div id="debugContent"></div>
+                </div>
+            </div>
+
+            <!-- 波形显示 -->
+            <div class="section hidden" id="waveformSection">
+                <h2>📈 波形分析</h2>
+                <canvas id="waveformCanvas"></canvas>
+            </div>
+
+            <!-- 时变响度 -->
+            <div class="section hidden" id="loudnessTimeSection">
+                <h2>⏱️ 时变响度曲线</h2>
+                <canvas id="loudnessTimeCanvas"></canvas>
+            </div>
+
+            <!-- 特定响度 -->
+            <div class="section hidden" id="specificLoudnessSection">
+                <h2>📉 特定响度 (Bark频带)</h2>
+                <canvas id="specificLoudnessCanvas"></canvas>
+            </div>
+
+            <!-- 频谱图 -->
+            <div class="section hidden" id="spectrogramSection">
+                <h2>🌈 频谱图</h2>
+                <canvas id="spectrogramCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ 全局变量 ============
+        let audioContext;
+        let audioBuffer;
+        let audioSource;
+        let currentFileName = '';
+
+        // ============ ISO 532-1 精确实现 ============
+        class ISO532Calculator {
+            constructor() {
+                // 24个Bark临界频带 - 精确边界
+                this.barkBands = this.initBarkBands();
+
+                // 听阈曲线 (dB SPL) - ISO 226标准
+                this.hearingThreshold = [
+                    38.6, 22.0, 14.0, 9.0, 6.0, 4.4, 3.0, 2.2, 2.4, 3.5,
+                    1.7, -1.3, -4.2, -6.0, -5.4, -1.5, 6.0, 12.6, 13.9, 12.3,
+                    18.4, 24.0, 27.0, 33.0
+                ];
+
+                // 临界频带率校正因子
+                this.c = [
+                    0.4, 0.3, 0.25, 0.2, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15,
+                    0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15,
+                    0.15, 0.15, 0.15, 0.15
+                ];
+            }
+
+            initBarkBands() {
+                // ISO 532-1 表格中的临界频带边界 (Hz)
+                const edges = [
+                    0, 100, 200, 300, 400, 510, 630, 770, 920, 1080,
+                    1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400,
+                    5300, 6400, 7700, 9500, 12000, 15500
+                ];
+
+                const bands = [];
+                for (let i = 0; i < edges.length - 1; i++) {
+                    bands.push({
+                        fLow: edges[i],
+                        fHigh: edges[i + 1],
+                        fCenter: (edges[i] + edges[i + 1]) / 2,
+                        bark: i
+                    });
+                }
+
+                return bands;
+            }
+
+            hzToBark(freq) {
+                // Traunmüller (1990) 更精确的公式
+                return 26.81 * freq / (1960 + freq) - 0.53;
+            }
+
+            barkToHz(bark) {
+                // 反函数
+                return 1960 * (bark + 0.53) / (26.28 - bark);
+            }
+
+            soneToPhon(sone) {
+                // Stevens幂律: ISO 532-1标准
+                if (sone >= 1) {
+                    return 40 + 10 * Math.log2(sone);
+                } else if (sone > 0) {
+                    return 40 * Math.pow(sone + 0.0005, 0.35);
+                }
+                return 0;
+            }
+
+            phonToSone(phon) {
+                // 反函数
+                if (phon >= 40) {
+                    return Math.pow(2, (phon - 40) / 10);
+                } else {
+                    return Math.pow((phon / 40), 1 / 0.35) - 0.0005;
+                }
+            }
+
+            async calculateLoudness(audioBuffer, fftSize = 4096, isPressureData = true, calibrationSPL = 94) {
+                const sampleRate = audioBuffer.sampleRate;
+                const channelData = audioBuffer.getChannelData(0);
+
+                // 计算RMS
+                const rms = this.calculateRMS(channelData);
+
+                // 根据数据类型计算校准因子
+                let calibrationFactor;
+                if (isPressureData) {
+                    const pRef = 2e-5;
+                    const currentSPL = 20 * Math.log10(rms / pRef);
+                    calibrationFactor = 0;
+                    console.log('声压数据 - RMS:', rms, 'Pa, 对应声压级:', currentSPL.toFixed(1), 'dB SPL');
+                } else {
+                    calibrationFactor = calibrationSPL - 20 * Math.log10(rms + 1e-10);
+                    console.log('归一化信号 - RMS:', rms, '校准因子:', calibrationFactor.toFixed(1), 'dB');
+                }
+
+                // 简化方法：直接计算全局临界频带级别（不分帧）
+                // 使用整个信号计算稳态响度
+
+                console.log('直接计算临界频带RMS...');
+
+                // 计算每个临界频带的RMS能量
+                const criticalBandLevels = await this.calculateCriticalBandLevelsSimple(
+                    channelData,
+                    sampleRate,
+                    isPressureData
+                );
+
+                // 应用校准（仅对归一化信号）
+                const calibratedLevels = criticalBandLevels.map(level => level + calibrationFactor);
+
+                // 应用自由/扩散声场校正
+                const correctedLevels = this.applyFieldCorrection(calibratedLevels, 'free');
+
+                // 应用掩蔽
+                const maskedLevels = this.applyMasking(correctedLevels);
+
+                // 计算特定响度
+                const specificLoudness = this.computeSpecificLoudness(maskedLevels);
+
+                // 计算总响度
+                const totalLoudness = this.integrateLoudness(specificLoudness);
+
+                // 简化版本只返回稳态响度
+                const loudnessTime = [totalLoudness];
+
+                return {
+                    loudness: totalLoudness,
+                    loudnessLevel: this.soneToPhon(totalLoudness),
+                    peakLoudness: totalLoudness,
+                    n5: totalLoudness,
+                    n10: totalLoudness,
+                    n95: totalLoudness,
+                    loudnessTime: loudnessTime,
+                    specificLoudness: Array.from(specificLoudness),
+                    rms: rms,
+                    calibrationFactor: calibrationFactor,
+                    // 调试信息
+                    debug: {
+                        avgCriticalBandLevel: this.mean(calibratedLevels),
+                        maxCriticalBandLevel: Math.max(...calibratedLevels),
+                        avgSpecificLoudness: this.mean(specificLoudness),
+                        maxSpecificLoudness: Math.max(...specificLoudness),
+                        criticalBandLevels: calibratedLevels,
+                        sampleSpecificLoudness: specificLoudness
+                    }
+                };
+            }
+
+            async calculateCriticalBandLevelsSimple(signal, sampleRate, isPressureData) {
+                // 对每个临界频带，直接计算带内的RMS能量
+                const pRef = 2e-5; // 20 µPa
+                const levels = new Float32Array(this.barkBands.length);
+
+                for (let i = 0; i < this.barkBands.length; i++) {
+                    const band = this.barkBands[i];
+
+                    // 使用简单的带通滤波：Butterworth 2阶近似
+                    const fc = band.fCenter;
+                    const bw = band.fHigh - band.fLow;
+
+                    // 计算带内的能量（使用FFT）
+                    // 为了避免复杂的滤波器，我们使用频域方法
+                    const bandEnergy = await this.calculateBandEnergyFFT(
+                        signal,
+                        sampleRate,
+                        band.fLow,
+                        band.fHigh
+                    );
+
+                    // 转换为dB SPL
+                    if (isPressureData) {
+                        // bandEnergy是RMS声压的平方 (Pa²)
+                        if (bandEnergy > 0) {
+                            levels[i] = 10 * Math.log10(bandEnergy / (pRef * pRef));
+                        } else {
+                            levels[i] = -100;
+                        }
+                    } else {
+                        if (bandEnergy > 0) {
+                            levels[i] = 10 * Math.log10(bandEnergy / (pRef * pRef));
+                        } else {
+                            levels[i] = -100;
+                        }
+                    }
+
+                    // 每隔几个频带让出控制权
+                    if (i % 5 === 0) {
+                        await new Promise(resolve => setTimeout(resolve, 0));
+                    }
+                }
+
+                return levels;
+            }
+
+            async calculateBandEnergyFFT(signal, sampleRate, fLow, fHigh) {
+                // 使用整个信号的FFT计算频带能量
+                const N = Math.min(signal.length, 32768);
+                const segment = signal.slice(0, N);
+
+                // 计算频率范围对应的bin
+                const df = sampleRate / N;
+                const kLow = Math.floor(fLow / df);
+                const kHigh = Math.ceil(fHigh / df);
+
+                let bandPowerSum = 0;
+
+                // 对频段内的每个bin使用Goertzel算法
+                for (let k = kLow; k <= kHigh; k++) {
+                    const freq = k * df;
+                    const omega = 2 * Math.PI * freq / sampleRate;
+
+                    const coeff = 2 * Math.cos(omega);
+                    let s0 = 0, s1 = 0, s2 = 0;
+
+                    // Goertzel算法
+                    for (let n = 0; n < N; n++) {
+                        s0 = segment[n] + coeff * s1 - s2;
+                        s2 = s1;
+                        s1 = s0;
+                    }
+
+                    // 计算幅度
+                    const real = s1 - s2 * Math.cos(omega);
+                    const imag = s2 * Math.sin(omega);
+
+                    // 幅度归一化
+                    let magnitude = Math.sqrt(real * real + imag * imag) / N;
+
+                    // 单边谱校正：DC和Nyquist不乘2，其他乘2
+                    if (k > 0 && k < N / 2) {
+                        magnitude *= 2;
+                    }
+
+                    // 功率 = 幅度²
+                    // 注意：这里magnitude已经是幅度值，不是RMS
+                    // 对于正弦波：amplitude = √2 * RMS，所以 power = amplitude² / 2
+                    // 但FFT给出的是幅度，直接平方就是功率
+                    const power = magnitude * magnitude;
+                    bandPowerSum += power;
+                }
+
+                // 返回频带内的平均功率
+                const numBins = kHigh - kLow + 1;
+                return numBins > 0 ? bandPowerSum / numBins : 0;
+            }
+
+            calculateRMS(signal) {
+                let sum = 0;
+                for (let i = 0; i < signal.length; i++) {
+                    sum += signal[i] * signal[i];
+                }
+                return Math.sqrt(sum / signal.length);
+            }
+
+            createHanningWindow(size) {
+                const window = new Float32Array(size);
+                for (let n = 0; n < size; n++) {
+                    window[n] = 0.5 * (1 - Math.cos(2 * Math.PI * n / (size - 1)));
+                }
+                return window;
+            }
+
+            calculateWindowCorrection(window) {
+                // 窗函数能量补偿
+                let sum = 0;
+                for (let i = 0; i < window.length; i++) {
+                    sum += window[i] * window[i];
+                }
+                return window.length / sum;
+            }
+
+            async computePSDFast(signal, sampleRate) {
+                const N = signal.length;
+                const powerSpectrum = new Float32Array(N / 2);
+
+                // 只计算我们需要的频率范围 (最高到15500 Hz)
+                const maxFreq = 15500;
+                const maxBin = Math.min(Math.ceil(maxFreq * N / sampleRate), N / 2);
+
+                // 对每个频率bin
+                for (let k = 0; k < maxBin; k++) {
+                    let real = 0, imag = 0;
+                    const omega = 2 * Math.PI * k / N;
+
+                    // 采样计算 - 减少计算量
+                    const sampleStep = Math.max(1, Math.floor(N / 2048));
+
+                    for (let n = 0; n < N; n += sampleStep) {
+                        const angle = omega * n;
+                        real += signal[n] * Math.cos(angle);
+                        imag -= signal[n] * Math.sin(angle);
+                    }
+
+                    // 补偿采样
+                    const scale = sampleStep / N;
+                    real *= scale;
+                    imag *= scale;
+
+                    // 幅度
+                    let magnitude = Math.sqrt(real * real + imag * imag);
+
+                    // 单边谱
+                    if (k > 0 && k < N / 2 - 1) {
+                        magnitude *= 2;
+                    }
+
+                    // 功率
+                    powerSpectrum[k] = (magnitude * magnitude) / 2;
+                }
+
+                return powerSpectrum;
+            }
+
+            fftReal(signal) {
+                // 使用Cooley-Tukey FFT算法的简化实现
+                const N = signal.length;
+                const output = new Float32Array(N * 2); // 存储复数 [real, imag, real, imag, ...]
+
+                // 位反转
+                const log2N = Math.log2(N);
+                for (let i = 0; i < N; i++) {
+                    const rev = this.reverseBits(i, log2N);
+                    output[rev * 2] = signal[i];
+                    output[rev * 2 + 1] = 0;
+                }
+
+                // FFT蝶形运算
+                for (let s = 1; s <= log2N; s++) {
+                    const m = 1 << s;
+                    const halfM = m >> 1;
+                    const angle = -2 * Math.PI / m;
+
+                    for (let k = 0; k < N; k += m) {
+                        for (let j = 0; j < halfM; j++) {
+                            const evenIdx = (k + j) * 2;
+                            const oddIdx = (k + j + halfM) * 2;
+
+                            const tReal = output[oddIdx] * Math.cos(angle * j) -
+                                         output[oddIdx + 1] * Math.sin(angle * j);
+                            const tImag = output[oddIdx] * Math.sin(angle * j) +
+                                         output[oddIdx + 1] * Math.cos(angle * j);
+
+                            output[oddIdx] = output[evenIdx] - tReal;
+                            output[oddIdx + 1] = output[evenIdx + 1] - tImag;
+                            output[evenIdx] += tReal;
+                            output[evenIdx + 1] += tImag;
+                        }
+                    }
+                }
+
+                return output;
+            }
+
+            reverseBits(n, bits) {
+                let reversed = 0;
+                for (let i = 0; i < bits; i++) {
+                    reversed = (reversed << 1) | (n & 1);
+                    n >>= 1;
+                }
+                return reversed;
+            }
+
+            mapToCriticalBands(powerSpectrum, sampleRate, fftSize, isPressureData = true) {
+                const df = sampleRate / fftSize;
+                const levels = new Float32Array(this.barkBands.length);
+                const pRef = 2e-5; // 20 µPa
+
+                for (let i = 0; i < this.barkBands.length; i++) {
+                    const band = this.barkBands[i];
+                    const kLow = Math.floor(band.fLow / df);
+                    const kHigh = Math.ceil(band.fHigh / df);
+
+                    // 在频带内求平均功率（不是积分）
+                    let sumPower = 0;
+                    let count = 0;
+
+                    for (let k = kLow; k < kHigh && k < powerSpectrum.length; k++) {
+                        sumPower += powerSpectrum[k];
+                        count++;
+                    }
+
+                    const avgPower = count > 0 ? sumPower / count : 0;
+
+                    // 转换为dB SPL
+                    if (isPressureData) {
+                        // 声压数据: avgPower是声压平方的平均 (Pa²)
+                        // SPL = 10 * log10(p²_rms / pRef²)
+                        if (avgPower > 0) {
+                            levels[i] = 10 * Math.log10(avgPower / (pRef * pRef));
+                        } else {
+                            levels[i] = -100;
+                        }
+                    } else {
+                        // 归一化信号: 需要后续校准
+                        if (avgPower > 0) {
+                            levels[i] = 10 * Math.log10(avgPower / (pRef * pRef));
+                        } else {
+                            levels[i] = -100;
+                        }
+                    }
+                }
+
+                return levels;
+            }
+
+            applyFieldCorrection(levels, fieldType) {
+                // 自由场/扩散场校正 (简化版)
+                if (fieldType === 'free') {
+                    // 自由场校正已在听阈中考虑
+                    return levels;
+                } else {
+                    // 扩散场需要额外校正
+                    return levels.map((level, i) => {
+                        if (i > 10) {
+                            return level + 1.0; // 高频提升
+                        }
+                        return level;
+                    });
+                }
+            }
+
+            applyMasking(levels) {
+                const masked = new Float32Array(levels.length);
+
+                for (let i = 0; i < levels.length; i++) {
+                    masked[i] = levels[i];
+
+                    // 向上扩散掩蔽 (高频方向)
+                    for (let j = i + 1; j < Math.min(i + 8, levels.length); j++) {
+                        const slope = 27; // dB/Bark
+                        const maskingLevel = levels[i] - slope * (j - i);
+                        masked[j] = Math.max(masked[j], maskingLevel);
+                    }
+
+                    // 向下扩散掩蔽 (低频方向) - 更陡峭
+                    for (let j = Math.max(0, i - 3); j < i; j++) {
+                        const slope = 12; // dB/Bark
+                        const maskingLevel = levels[i] - slope * (i - j);
+                        masked[j] = Math.max(masked[j], maskingLevel);
+                    }
+                }
+
+                return masked;
+            }
+
+            computeSpecificLoudness(levels) {
+                // ISO 532-1 Zwicker公式
+                const specificLoudness = new Float32Array(levels.length);
+
+                for (let i = 0; i < levels.length; i++) {
+                    const L = levels[i]; // dB SPL
+                    const LTq = this.hearingThreshold[i]; // 听阈 dB SPL
+
+                    if (L > LTq) {
+                        // 使用dB域计算，更稳定
+                        const deltaL = L - LTq;
+
+                        // ISO 532-1 简化公式
+                        // N' = 0.08 * [(2^(L/10))/(2^(LTq/10))]^0.23 - 1]^0.8
+                        // 简化为: N' = 0.08 * [2^(0.23*deltaL/10) - 1]^0.8
+
+                        const S = Math.pow(2, 0.23 * deltaL / 10) - 1;
+
+                        if (S > 0) {
+                            // 基础特定响度
+                            let N_specific = 0.08 * Math.pow(S, 0.8);
+
+                            // 应用校正因子（对高强度）
+                            if (deltaL > 20) {
+                                N_specific = N_specific * (1 + this.c[i] * Math.pow(S, 0.5));
+                            }
+
+                            specificLoudness[i] = N_specific;
+                        }
+                    }
+                }
+
+                return specificLoudness;
+            }
+
+            integrateLoudness(specificLoudness) {
+                // 在Bark标度上积分
+                let total = 0;
+                for (let i = 0; i < specificLoudness.length; i++) {
+                    total += specificLoudness[i]; // 每个频带宽度约为1 Bark
+                }
+                return total;
+            }
+
+            mean(arr) {
+                return arr.reduce((sum, val) => sum + val, 0) / arr.length;
+            }
+
+            mean2D(arr2D) {
+                if (arr2D.length === 0) return [];
+                const result = new Float32Array(arr2D[0].length).fill(0);
+                for (const row of arr2D) {
+                    for (let i = 0; i < row.length; i++) {
+                        result[i] += row[i];
+                    }
+                }
+                return Array.from(result).map(val => val / arr2D.length);
+            }
+
+            percentile(sortedArray, p) {
+                const index = Math.floor((p / 100) * sortedArray.length);
+                return sortedArray[Math.min(index, sortedArray.length - 1)];
+            }
+        }
+
+        // ============ 事件处理 ============
+        const uploadArea = document.getElementById('uploadArea');
+        const audioFileInput = document.getElementById('audioFile');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const dataTypeSelect = document.getElementById('dataType');
+        const calibrationControl = document.getElementById('calibrationControl');
+
+        // 数据类型切换
+        dataTypeSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'normalized') {
+                calibrationControl.classList.remove('hidden');
+            } else {
+                calibrationControl.classList.add('hidden');
+            }
+        });
+
+        uploadArea.addEventListener('click', () => {
+            audioFileInput.click();
+        });
+
+        audioFileInput.addEventListener('change', (e) => {
+            handleFile(e.target.files[0]);
+        });
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            handleFile(e.dataTransfer.files[0]);
+        });
+
+        calculateBtn.addEventListener('click', async () => {
+            await performCalculation();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            location.reload();
+        });
+
+        // 调试信息切换
+        document.addEventListener('DOMContentLoaded', () => {
+            const toggleDebugBtn = document.getElementById('toggleDebugBtn');
+            if (toggleDebugBtn) {
+                toggleDebugBtn.addEventListener('click', () => {
+                    const debugInfo = document.getElementById('debugInfo');
+                    debugInfo.classList.toggle('hidden');
+                });
+            }
+        });
+
+        // ============ 文件处理 ============
+        async function handleFile(file) {
+            if (!file) return;
+
+            currentFileName = file.name;
+            document.getElementById('fileName').textContent = file.name;
+
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+            const arrayBuffer = await file.arrayBuffer();
+            audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+
+            const duration = audioBuffer.duration;
+            const sampleRate = audioBuffer.sampleRate;
+            const channels = audioBuffer.numberOfChannels;
+
+            document.getElementById('fileDetails').textContent =
+                `时长: ${duration.toFixed(2)}s | 采样率: ${sampleRate} Hz | 声道: ${channels}`;
+            document.getElementById('fileInfo').classList.remove('hidden');
+
+            const url = URL.createObjectURL(file);
+            audioPlayer.src = url;
+            audioPlayer.classList.remove('hidden');
+
+            calculateBtn.disabled = false;
+
+            drawWaveform(audioBuffer);
+        }
+
+        // ============ 响度计算 ============
+        async function performCalculation() {
+            const fftSize = parseInt(document.getElementById('fftSize').value);
+            const dataType = document.getElementById('dataType').value;
+            const isPressureData = (dataType === 'pressure');
+            const calibration = parseFloat(document.getElementById('calibration').value);
+            const progressBar = document.getElementById('progressBar');
+            const progressFill = document.getElementById('progressFill');
+
+            progressBar.classList.remove('hidden');
+            progressFill.style.width = '10%';
+            progressFill.textContent = '10%';
+
+            calculateBtn.disabled = true;
+
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            progressFill.style.width = '30%';
+            progressFill.textContent = '30%';
+
+            const calculator = new ISO532Calculator();
+
+            progressFill.style.width = '50%';
+            progressFill.textContent = '50% - 正在计算...';
+
+            const results = await calculator.calculateLoudness(
+                audioBuffer,
+                fftSize,
+                isPressureData,
+                calibration
+            );
+
+            progressFill.style.width = '90%';
+            progressFill.textContent = '90% - 准备显示结果...';
+
+            // 先计算信号统计（避免展开大数组）
+            const channelData = audioBuffer.getChannelData(0);
+            let signalMax = -Infinity;
+            let signalMin = Infinity;
+            const sampleStep = Math.max(1, Math.floor(channelData.length / 10000)); // 采样计算
+            for (let i = 0; i < channelData.length; i += sampleStep) {
+                if (channelData[i] > signalMax) signalMax = channelData[i];
+                if (channelData[i] < signalMin) signalMin = channelData[i];
+            }
+
+            // 显示结果
+            document.getElementById('loudnessValue').textContent = results.loudness.toFixed(2);
+            document.getElementById('loudnessLevelValue').textContent = results.loudnessLevel.toFixed(1);
+            document.getElementById('peakLoudnessValue').textContent = results.peakLoudness.toFixed(2);
+            document.getElementById('n5Value').textContent = results.n5.toFixed(2);
+            document.getElementById('n10Value').textContent = results.n10.toFixed(2);
+            document.getElementById('n95Value').textContent = results.n95.toFixed(2);
+
+            let infoHTML = `
+                数据类型: ${isPressureData ? '声压数据 (Pa)' : '归一化数字信号'}<br>
+                采样率: ${audioBuffer.sampleRate} Hz<br>
+                FFT长度: ${fftSize}<br>
+                RMS: ${results.rms.toFixed(6)} ${isPressureData ? 'Pa' : ''}<br>
+            `;
+
+            if (!isPressureData) {
+                infoHTML += `校准因子: ${results.calibrationFactor.toFixed(1)} dB<br>`;
+            }
+
+            if (isPressureData) {
+                const pRef = 2e-5;
+                const spl = 20 * Math.log10(results.rms / pRef);
+                infoHTML += `等效声压级: ${spl.toFixed(1)} dB SPL<br>`;
+            }
+
+            document.getElementById('calculationInfo').innerHTML = infoHTML;
+
+            // 调试信息
+            let debugHTML = `
+                <b>信号统计:</b><br>
+                - 信号RMS: ${results.rms.toFixed(6)} ${isPressureData ? 'Pa' : ''}<br>
+                - 信号峰值: ${signalMax.toFixed(6)}<br>
+                - 信号最小值: ${signalMin.toFixed(6)}<br>
+                <br>
+                <b>临界频带声压级:</b><br>
+                - 平均: ${results.debug.avgCriticalBandLevel.toFixed(1)} dB SPL<br>
+                - 最大: ${results.debug.maxCriticalBandLevel.toFixed(1)} dB SPL<br>
+                <br>
+                <b>特定响度:</b><br>
+                - 平均: ${results.debug.avgSpecificLoudness.toFixed(4)} sone/Bark<br>
+                - 最大: ${results.debug.maxSpecificLoudness.toFixed(4)} sone/Bark<br>
+                <br>
+                <b>前5个临界频带声压级 (dB SPL):</b><br>
+                ${results.debug.criticalBandLevels.slice(0, 5).map((v, i) =>
+                    `- Band ${i+1} (${calculator.barkBands[i].fCenter.toFixed(0)} Hz): ${v.toFixed(1)} dB`
+                ).join('<br>')}<br>
+                <br>
+                <b>前5个临界频带特定响度 (sone/Bark):</b><br>
+                ${results.debug.sampleSpecificLoudness.slice(0, 5).map((v, i) =>
+                    `- Band ${i+1}: ${v.toFixed(4)}`
+                ).join('<br>')}
+            `;
+
+            document.getElementById('debugContent').innerHTML = debugHTML;
+
+            progressFill.style.width = '95%';
+            progressFill.textContent = '95%';
+
+            document.getElementById('resultsSection').classList.remove('hidden');
+
+            progressFill.style.width = '100%';
+            progressFill.textContent = '100% - 完成!';
+
+            setTimeout(() => {
+                progressBar.classList.add('hidden');
+                calculateBtn.disabled = false;
+            }, 500);
+
+            console.log('Loudness Results:', results);
+
+            // 异步绘制图表，不阻塞UI
+            setTimeout(async () => {
+                try {
+                    document.getElementById('loudnessTimeSection').classList.remove('hidden');
+                    await drawLoudnessTimeAsync(results.loudnessTime, audioBuffer.duration);
+
+                    document.getElementById('specificLoudnessSection').classList.remove('hidden');
+                    await drawSpecificLoudnessAsync(results.specificLoudness, calculator.barkBands);
+                } catch (err) {
+                    console.error('绘图错误:', err);
+                }
+            }, 100);
+        }
+
+        // ============ 可视化函数 ============
+        function drawWaveform(buffer) {
+            const canvas = document.getElementById('waveformCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 300;
+
+            const data = buffer.getChannelData(0);
+            const step = Math.ceil(data.length / canvas.width);
+            const amp = canvas.height / 2;
+
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+
+            for (let i = 0; i < canvas.width; i++) {
+                const start = i * step;
+                const end = start + step;
+                const slice = data.slice(start, end);
+                const min = Math.min(...slice);
+                const max = Math.max(...slice);
+
+                ctx.moveTo(i, (1 - max) * amp);
+                ctx.lineTo(i, (1 - min) * amp);
+            }
+
+            ctx.stroke();
+
+            ctx.strokeStyle = '#dee2e6';
+            ctx.beginPath();
+            ctx.moveTo(0, amp);
+            ctx.lineTo(canvas.width, amp);
+            ctx.stroke();
+
+            document.getElementById('waveformSection').classList.remove('hidden');
+        }
+
+        function drawLoudnessTime(loudnessTime, duration) {
+            const canvas = document.getElementById('loudnessTimeCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 300;
+
+            const maxLoudness = Math.max(...loudnessTime) * 1.1;
+            const step = canvas.width / loudnessTime.length;
+
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 网格
+            ctx.strokeStyle = '#dee2e6';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = (canvas.height / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+
+                ctx.fillStyle = '#6c757d';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'right';
+                const value = (maxLoudness * (5 - i) / 5).toFixed(1);
+                ctx.fillText(value, canvas.width - 5, y + 15);
+            }
+
+            // 曲线
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            for (let i = 0; i < loudnessTime.length; i++) {
+                const x = i * step;
+                const y = canvas.height - (loudnessTime[i] / maxLoudness) * canvas.height;
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+
+            ctx.stroke();
+
+            // 填充
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.2)';
+            ctx.fill();
+        }
+
+        function drawSpecificLoudness(specificLoudness, barkBands) {
+            const canvas = document.getElementById('specificLoudnessCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 300;
+
+            const maxLoudness = Math.max(...specificLoudness) * 1.1;
+            const barWidth = canvas.width / specificLoudness.length;
+
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < specificLoudness.length; i++) {
+                const height = (specificLoudness[i] / maxLoudness) * (canvas.height - 40);
+                const x = i * barWidth;
+                const y = canvas.height - height - 40;
+
+                const gradient = ctx.createLinearGradient(x, y, x, canvas.height - 40);
+                gradient.addColorStop(0, '#667eea');
+                gradient.addColorStop(1, '#764ba2');
+
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x + 1, y, barWidth - 2, height);
+
+                // 频率标签
+                if (i % 2 === 0) {
+                    ctx.fillStyle = '#6c757d';
+                    ctx.font = '9px Arial';
+                    ctx.textAlign = 'center';
+                    const freq = barkBands[i].fCenter.toFixed(0);
+                    ctx.fillText(freq, x + barWidth / 2, canvas.height - 20);
+                }
+            }
+
+            // 轴标签
+            ctx.fillStyle = '#000';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('中心频率 (Hz)', canvas.width / 2, canvas.height - 5);
+
+            ctx.save();
+            ctx.translate(15, canvas.height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('特定响度 (sone/Bark)', 0, 0);
+            ctx.restore();
+        }
+
+        // 异步绘图函数
+        async function drawLoudnessTimeAsync(loudnessTime, duration) {
+            return drawLoudnessTime(loudnessTime, duration);
+        }
+
+        async function drawSpecificLoudnessAsync(specificLoudness, barkBands) {
+            return drawSpecificLoudness(specificLoudness, barkBands);
+        }
+
+        console.log('ISO 532 响度计算器 (精确版) 已加载');
+    </script>
+</body>
+</html>

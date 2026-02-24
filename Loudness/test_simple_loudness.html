@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简化测试 - 响度计算</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        .result {
+            background: #e8f4f8;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>简化测试 - 响度计算验证</h1>
+        <p>这个工具用于验证基础能量计算是否正确</p>
+
+        <input type="file" id="audioFile" accept="audio/*">
+        <br><br>
+        <button id="calculateBtn" disabled>开始计算</button>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        let audioContext;
+        let audioBuffer;
+
+        document.getElementById('audioFile').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const arrayBuffer = await file.arrayBuffer();
+            audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+
+            document.getElementById('calculateBtn').disabled = false;
+        });
+
+        document.getElementById('calculateBtn').addEventListener('click', calculate);
+
+        function calculate() {
+            const signal = audioBuffer.getChannelData(0);
+            const sampleRate = audioBuffer.sampleRate;
+            const N = signal.length;
+
+            // 1. 计算时域RMS
+            let sumSquares = 0;
+            for (let i = 0; i < N; i++) {
+                sumSquares += signal[i] * signal[i];
+            }
+            const rmsTime = Math.sqrt(sumSquares / N);
+            const pRef = 2e-5; // 20 µPa
+            const splTime = 20 * Math.log10(rmsTime / pRef);
+
+            // 2. 使用Web Audio API的FFT
+            const fftSize = 8192;
+            const numSegments = Math.floor(N / fftSize);
+
+            let totalFreqEnergy = 0;
+
+            for (let seg = 0; seg < Math.min(numSegments, 10); seg++) {
+                const offset = seg * fftSize;
+                const segment = signal.slice(offset, offset + fftSize);
+
+                // 使用AnalyserNode
+                const offlineContext = new OfflineAudioContext(1, fftSize, sampleRate);
+                const source = offlineContext.createBufferSource();
+                const analyser = offlineContext.createAnalyser();
+
+                analyser.fftSize = fftSize;
+                const buffer = offlineContext.createBuffer(1, fftSize, sampleRate);
+                buffer.getChannelData(0).set(segment);
+
+                source.buffer = buffer;
+                source.connect(analyser);
+                analyser.connect(offlineContext.destination);
+
+                const freqData = new Float32Array(analyser.frequencyBinCount);
+
+                source.start(0);
+
+                // 这个方法行不通，让我用手动FFT
+            }
+
+            // 3. 手动FFT（简化版，验证Parseval定理）
+            const fftTestSize = 4096;
+            const testSegment = signal.slice(0, fftTestSize);
+
+            // 时域能量
+            let timeEnergy = 0;
+            for (let i = 0; i < fftTestSize; i++) {
+                timeEnergy += testSegment[i] * testSegment[i];
+            }
+            timeEnergy = timeEnergy / fftTestSize; // 平均功率
+
+            // 频域能量（DFT）- 计算所有bin
+            let freqEnergy = 0;
+            const numBins = fftTestSize / 2 + 1; // 包括DC和Nyquist
+
+            for (let k = 0; k < numBins; k++) {
+                let real = 0, imag = 0;
+                for (let n = 0; n < fftTestSize; n++) {
+                    const angle = -2 * Math.PI * k * n / fftTestSize;
+                    real += testSegment[n] * Math.cos(angle);
+                    imag += testSegment[n] * Math.sin(angle);
+                }
+
+                // Parseval: sum(x[n]^2) / N = sum(|X[k]|^2 / N^2)
+                const magSquared = (real * real + imag * imag) / (fftTestSize * fftTestSize);
+
+                // 单边谱：DC和Nyquist不乘2，其他乘2
+                if (k === 0 || k === fftTestSize / 2) {
+                    freqEnergy += magSquared;
+                } else {
+                    freqEnergy += 2 * magSquared;
+                }
+
+                // 进度显示
+                if (k % 500 === 0) {
+                    document.getElementById('results').innerHTML = `<div class="result">计算中... ${(k/numBins*100).toFixed(0)}%</div>`;
+                }
+            }
+
+            // 4. 临界频带能量测试 - 1kHz附近
+            const fc = 1000; // 1 kHz
+            const testSize = 16384;
+            const testSig = signal.slice(0, testSize);
+
+            // Goertzel算法测试
+            const omega = 2 * Math.PI * fc / sampleRate;
+            const coeff = 2 * Math.cos(omega);
+            let s0 = 0, s1 = 0, s2 = 0;
+
+            for (let n = 0; n < testSize; n++) {
+                s0 = testSig[n] + coeff * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+
+            const real1k = s1 - s2 * Math.cos(omega);
+            const imag1k = s2 * Math.sin(omega);
+            const mag1k = Math.sqrt(real1k * real1k + imag1k * imag1k) / testSize;
+            const power1k = mag1k * mag1k / 2;
+            const spl1k = 10 * Math.log10(power1k / (pRef * pRef));
+
+            // 5. 使用ISO 532公式计算响度
+            // 假设全频段能量集中在1kHz（简化）
+            const L = splTime; // 使用时域RMS的声压级
+            const LTq = 4; // 1kHz附近的听阈约4 dB
+
+            let loudness = 0;
+            if (L > LTq) {
+                const deltaL = L - LTq;
+                const S = Math.pow(2, 0.23 * deltaL / 10) - 1;
+                if (S > 0) {
+                    const N_specific = 0.08 * Math.pow(S, 0.8);
+                    // 假设24个Bark频带
+                    loudness = N_specific * 24;
+                }
+            }
+
+            // 显示结果
+            const results = document.getElementById('results');
+            results.innerHTML = `
+                <div class="result">
+                    <h3>基础验证结果：</h3>
+                    <b>时域分析：</b><br>
+                    - 信号长度: ${N} 采样点 (${(N/sampleRate).toFixed(2)} 秒)<br>
+                    - 采样率: ${sampleRate} Hz<br>
+                    - 时域RMS: ${rmsTime.toFixed(6)} Pa<br>
+                    - <b style="color: red;">时域声压级: ${splTime.toFixed(1)} dB SPL</b><br>
+                    <br>
+                    <b>频域分析（4096点测试）：</b><br>
+                    - 时域平均功率: ${timeEnergy.toExponential(4)} Pa²<br>
+                    - 频域能量(前${numBins}bins): ${freqEnergy.toExponential(4)} Pa²<br>
+                    - Parseval验证: ${(freqEnergy/timeEnergy*100).toFixed(1)}% (应接近100%)<br>
+                    <br>
+                    <b>1kHz频点测试 (Goertzel)：</b><br>
+                    - 幅度: ${mag1k.toExponential(4)} Pa<br>
+                    - 功率: ${power1k.toExponential(4)} Pa²<br>
+                    - 声压级: ${spl1k.toFixed(1)} dB SPL<br>
+                    <br>
+                    <b>简化响度估算：</b><br>
+                    - 基于时域RMS: ${loudness.toFixed(2)} sone<br>
+                    <br>
+                    <hr>
+                    <b style="color: blue;">请对比：</b><br>
+                    - 时域声压级 vs 专业软件的53.9 dB<br>
+                    - 如果时域声压级就不对，说明数据解析有问题<br>
+                    - 如果时域声压级正确，问题在于频域分解
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
